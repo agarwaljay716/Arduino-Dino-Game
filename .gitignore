@@ -1,0 +1,27 @@
+
+# Arduino compiled files
+*.hex
+*.elf
+*.eep
+*.bin
+
+# Arduino build folders
+build/
+cmake-build-*/
+
+# Temporary Arduino IDE files
+*.ino.cpp
+*.ino.eep
+*.ino.hex
+
+# Backup files
+*.bak
+*.tmp
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# VS Code settings (optional)
+.vscode/
