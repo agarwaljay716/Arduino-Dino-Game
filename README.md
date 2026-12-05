@@ -11,6 +11,7 @@ This project recreates the classic Chrome Dino game on a small LCD display. The 
 - 16×2 I2C LCD
 - Push Button
 - Jumper Wires
+- Breadboard
 
 ## ⚙️ Features
 - Custom LCD characters for dinosaur and cactus
