@@ -38,7 +38,7 @@ This project recreates the classic Chrome Dino game on a small LCD display. The 
 ## 🚀 Getting Started
 1. Download or clone this repository.
 2. Install the required LCD library.
-3. Open `Dino_Game.ino` in Arduino IDE.
+3. Open `Dino.ino` in Arduino IDE.
 4. Connect the components according to the wiring table.
 5. Upload the code to Arduino Uno.
 6. Press the button and start playing!
