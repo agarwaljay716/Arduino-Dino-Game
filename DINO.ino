@@ -1,4 +1,4 @@
-// THE COMPLETE CODE
+
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 
@@ -30,6 +30,15 @@ byte cactus[8] = {
   B00100
 };
 
+// Maximum number of obstacle groups
+const int MAX_OBSTACLES = 4;
+
+// Obstacle data
+int obstacleX[MAX_OBSTACLES];
+int obstacleWidth[MAX_OBSTACLES];
+
+bool obstacleActive[MAX_OBSTACLES];
+
 // Game variables
 bool started = false;
 bool gameOver = false;
@@ -37,13 +46,9 @@ bool jumping = false;
 
 int dinoRow = 1;
 
-int obstacleX = 15;
-int obstacleWidth = 1;
-
 int score = 0;
 int gameSpeed = 300;
 
-// Jump measured in columns
 int jumpColumns = 0;
 int jumpLimit = 0;
 
@@ -51,37 +56,89 @@ unsigned long lastMove = 0;
 
 bool lastButtonState = HIGH;
 
-// Generate random cactus group
-void newObstacle() {
+// Generate an obstacle
+void createObstacle(int index, int position) {
+  obstacleX[index] = position;
+  obstacleWidth[index] = random(1, 4);
+  obstacleActive[index] = true;
+}
 
-  obstacleX = 15 + random(4, 9);
+// Find rightmost obstacle
+int rightmostObstacle() {
+  int rightmost = -100;
 
-  obstacleWidth = random(1, 4);
+  for (int i = 0; i < MAX_OBSTACLES; i++) {
+    if (obstacleActive[i] && obstacleX[i] > rightmost) {
+      rightmost = obstacleX[i];
+    }
+  }
+
+  return rightmost;
+}
+
+// Generate a new obstacle
+void spawnObstacle() {
+  int freeSlot = -1;
+
+  for (int i = 0; i < MAX_OBSTACLES; i++) {
+    if (!obstacleActive[i]) {
+      freeSlot = i;
+      break;
+    }
+  }
+
+  if (freeSlot == -1) {
+    return;
+  }
+
+  int rightmost = rightmostObstacle();
+  int newPosition;
+
+  if (rightmost == -100) {
+    newPosition = 15;
+  }
+  else {
+    // Medium difficulty: larger gaps
+    newPosition = rightmost + random(7, 12);
+  }
+
+  createObstacle(freeSlot, newPosition);
 }
 
 // Select jump distance
 void selectJumpDistance() {
+  int nearestWidth = 1;
+  int nearestDistance = 1000;
 
-  if (obstacleWidth == 1) {
-    jumpLimit = 2+1;
+  for (int i = 0; i < MAX_OBSTACLES; i++) {
+    if (obstacleActive[i]) {
+      int leftEdge =
+        obstacleX[i] - obstacleWidth[i] + 1;
+
+      int distance = leftEdge - 1;
+
+      if (distance >= 0 && distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestWidth = obstacleWidth[i];
+      }
+    }
   }
 
-  else if (obstacleWidth == 2) {
-    jumpLimit = 3+1;
+  if (nearestWidth == 1) {
+    jumpLimit = 3;
   }
-
+  else if (nearestWidth == 2) {
+    jumpLimit = 4;
+  }
   else {
-    jumpLimit = 4+1;
+    jumpLimit = 5;
   }
 }
 
 // Start or restart game
 void startGame() {
-
   score = 0;
-
-  obstacleX = 15;
-  obstacleWidth = 1;
+  gameSpeed = 300;
 
   dinoRow = 1;
 
@@ -91,7 +148,11 @@ void startGame() {
   gameOver = false;
   started = true;
 
-  newObstacle();
+  for (int i = 0; i < MAX_OBSTACLES; i++) {
+    obstacleActive[i] = false;
+  }
+
+  createObstacle(0, 15);
 
   lastMove = millis();
 
@@ -100,7 +161,6 @@ void startGame() {
 
 // Draw game
 void drawGame() {
-
   byte topRow[16];
   byte bottomRow[16];
 
@@ -109,13 +169,18 @@ void drawGame() {
     bottomRow[i] = ' ';
   }
 
-  // Draw cactus group
-  for (int i = 0; i < obstacleWidth; i++) {
+  // Draw all cactus groups
+  for (int i = 0; i < MAX_OBSTACLES; i++) {
+    if (!obstacleActive[i]) {
+      continue;
+    }
 
-    int pos = obstacleX - i;
+    for (int j = 0; j < obstacleWidth[i]; j++) {
+      int pos = obstacleX[i] - j;
 
-    if (pos >= 0 && pos < 16) {
-      bottomRow[pos] = 2;
+      if (pos >= 0 && pos < 16) {
+        bottomRow[pos] = 2;
+      }
     }
   }
 
@@ -131,7 +196,6 @@ void drawGame() {
   lcd.setCursor(0, 0);
 
   for (int i = 0; i < 16; i++) {
-
     if (topRow[i] == 1) {
       lcd.write(byte(0));
     }
@@ -144,15 +208,12 @@ void drawGame() {
   lcd.setCursor(0, 1);
 
   for (int i = 0; i < 16; i++) {
-
     if (bottomRow[i] == 1) {
       lcd.write(byte(0));
     }
-
     else if (bottomRow[i] == 2) {
       lcd.write(byte(1));
     }
-
     else {
       lcd.print(' ');
     }
@@ -161,7 +222,6 @@ void drawGame() {
 
 // Game over screen
 void showGameOver() {
-
   gameOver = true;
 
   lcd.clear();
@@ -176,7 +236,6 @@ void showGameOver() {
 
 // Setup
 void setup() {
-
   pinMode(buttonPin, INPUT_PULLUP);
 
   lcd.init();
@@ -196,7 +255,6 @@ void setup() {
 
 // Main loop
 void loop() {
-
   bool buttonState = digitalRead(buttonPin);
 
   bool pressed =
@@ -206,13 +264,10 @@ void loop() {
 
   // Button controls
   if (pressed) {
-
     if (!started || gameOver) {
       startGame();
     }
-
     else if (!jumping) {
-
       selectJumpDistance();
 
       jumping = true;
@@ -225,7 +280,7 @@ void loop() {
     return;
   }
 
-  // Increase speed with score
+  // Increase speed every 4 points
   gameSpeed = 300 - (score / 4) * 20;
 
   if (gameSpeed < 120) {
@@ -234,44 +289,48 @@ void loop() {
 
   // Main game update
   if (millis() - lastMove >= gameSpeed) {
-
     lastMove = millis();
 
-    // Move cactus
-    obstacleX--;
+    // Move all obstacles
+    for (int i = 0; i < MAX_OBSTACLES; i++) {
+      if (obstacleActive[i]) {
+        obstacleX[i]--;
 
-    // Update jump by one column
+        // Remove obstacle after leaving LCD
+        if (obstacleX[i] < -obstacleWidth[i]) {
+          obstacleActive[i] = false;
+          score++;
+        }
+      }
+    }
+
+    // Update jump
     if (jumping) {
-
       jumpColumns++;
 
       if (jumpColumns >= jumpLimit) {
-
         jumping = false;
         dinoRow = 1;
       }
     }
 
-    // Collision detection
-    int leftEdge = obstacleX - obstacleWidth + 1;
+    // Check collision with every obstacle
+    if (dinoRow == 1) {
+      for (int i = 0; i < MAX_OBSTACLES; i++) {
+        if (obstacleActive[i]) {
+          int leftEdge =
+            obstacleX[i] - obstacleWidth[i] + 1;
 
-    if (dinoRow == 1 &&
-        obstacleX >= 1 &&
-        leftEdge <= 1) {
-
-      showGameOver();
-      return;
+          if (obstacleX[i] >= 1 && leftEdge <= 1) {
+            showGameOver();
+            return;
+          }
+        }
+      }
     }
 
-    // Increase score
-    if (obstacleX == 0) {
-      score++;
-    }
-
-    // Generate next obstacle
-    if (obstacleX < -obstacleWidth) {
-      newObstacle();
-    }
+    // Spawn more obstacles
+    spawnObstacle();
 
     // Update LCD
     drawGame();
